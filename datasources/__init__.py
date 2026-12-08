@@ -3,10 +3,10 @@ import typing
 from dataclasses import dataclass
 from typing import Callable
 
-from datasources import autotraderca, galmo, harrisvictoria, sm360
+from datasources import autotraderca, galmo, harris, sm360
 from datasources.autotraderca import AutotraderExtras
 from datasources.galmo import GalmoExtras
-from datasources.harrisvictoria import HarrisVictoriaExtras
+from datasources.harris import HarrisExtras
 from datasources.sm360 import SM360Extras
 
 _JSON_TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
@@ -55,10 +55,10 @@ DATASOURCES: dict[str, Datasource] = {
         search=sm360.search_inventory,
         extras_type=SM360Extras,
     ),
-    "harrisvictoria": Datasource(
-        short_name="harrisvictoria",
-        long_name="Harris Victoria Chrysler Dodge Jeep Ram",
-        search=harrisvictoria.search_inventory,
-        extras_type=HarrisVictoriaExtras,
+    "harris": Datasource(
+        short_name="harris",
+        long_name="Harris Auto Group (all locations: Victoria, Duncan, Nanaimo, Parksville, Richmond, Penticton, Kelowna, Grande Prairie)",
+        search=harris.search_inventory,
+        extras_type=HarrisExtras,
     ),
 }
