@@ -19,7 +19,7 @@ def test_build_api_url_all_filters():
     assert "md=Camry" in inner
     assert "yr=2018,2022" in inner
     assert "pg=1" in inner
-    assert "rpp=25" in inner
+    assert "pc=25" in inner
 
 
 def test_build_api_url_make_only():
@@ -53,7 +53,7 @@ def test_build_api_url_pagination():
     url = build_api_url("Ford", None, None, None, page=3, per_page=50)
     inner = _inner_url(url)
     assert "pg=3" in inner
-    assert "rpp=50" in inner
+    assert "pc=50" in inner
 
 
 def test_build_api_url_proxy_wrapper():

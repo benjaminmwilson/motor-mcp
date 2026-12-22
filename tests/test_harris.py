@@ -31,7 +31,7 @@ def test_build_api_url_all_filters():
     assert "fn=Harris%20Kia" in inner
     assert "yr=2018,2022" in inner
     assert "pg=1" in inner
-    assert "rpp=30" in inner
+    assert "pc=25" in inner
 
 
 def test_build_api_url_always_scopes_to_used():
@@ -78,7 +78,9 @@ def test_build_api_url_pagination():
     url = build_api_url("Ford", None, None, None, page=3, per_page=10)
     inner = _inner_url(url)
     assert "pg=3" in inner
-    assert "rpp=10" in inner
+    assert "pc=10" in inner
+    # The API ignores rpp (and then ignores pg too), so it must not be relied on.
+    assert "rpp=" not in inner
 
 
 def test_build_api_url_proxy_wrapper():
@@ -221,7 +223,7 @@ async def test_search_inventory_model_resolved_to_exact_names_server_side(no_del
     assert result["total"] == 2
     facet_inner = _inner_url(mock_session.get.call_args_list[1].args[0])
     assert "md=" not in facet_inner
-    assert "rpp=1&" in facet_inner
+    assert "pc=1&" in facet_inner
     data_inner = _inner_url(mock_session.get.call_args_list[2].args[0])
     assert "md=Wrangler%2CWrangler%204xe" in data_inner
     delay = no_delay.call_args.args[0]
@@ -257,31 +259,20 @@ async def test_search_inventory_dealer_filter_resolved_from_facets():
 
 
 @pytest.mark.asyncio
-async def test_search_inventory_spans_api_pages_when_per_page_exceeds_cap(no_delay):
-    page1 = _mock_response(45, [_vms_vehicle(i, 2020) for i in range(30)])
-    page2 = _mock_response(45, [_vms_vehicle(i, 2020) for i in range(30, 45)])
-    mock_session = _mock_session(page1, page2)
-
-    with patch("datasources.harris.AsyncSession", return_value=mock_session):
-        result = await search_inventory(None, None, None, None, per_page=50)
-
-    assert result["total"] == 45
-    assert [v["vin"] for v in result["vehicles"]] == [f"VIN{i}" for i in range(45)]
-    assert "pg=2" in _inner_url(mock_session.get.call_args_list[2].args[0])
-    assert no_delay.call_count == 1
-
-
-@pytest.mark.asyncio
-async def test_search_inventory_page_offset_maps_onto_api_pages():
-    # page=2, per_page=25 -> vehicles 25..49 -> API pages 1 (25..29) and 2 (30..49)
-    page1 = _mock_response(100, [_vms_vehicle(i, 2020) for i in range(30)])
-    page2 = _mock_response(100, [_vms_vehicle(i, 2020) for i in range(30, 60)])
-    mock_session = _mock_session(page1, page2)
+async def test_search_inventory_page_and_per_page_passed_through_in_one_call(no_delay):
+    data = _mock_response(105, [_vms_vehicle(i, 2020) for i in range(25, 50)])
+    mock_session = _mock_session(data)
 
     with patch("datasources.harris.AsyncSession", return_value=mock_session):
         result = await search_inventory(None, None, None, None, page=2, per_page=25)
 
+    assert result["total"] == 105
     assert [v["vin"] for v in result["vehicles"]] == [f"VIN{i}" for i in range(25, 50)]
+    assert mock_session.get.call_count == 2
+    inner = _inner_url(mock_session.get.call_args_list[1].args[0])
+    assert "pg=2" in inner
+    assert "pc=25" in inner
+    no_delay.assert_not_called()
 
 
 @pytest.mark.asyncio

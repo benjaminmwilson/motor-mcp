@@ -7,9 +7,12 @@ Dodge, Richmond Hyundai, Penticton, Kelowna, Grande Prairie, ...), and each
 vehicle carries its own dealer in company_data.
 
 The site sits behind Cloudflare, which answers bursts of requests with a 429
-"Just a moment..." HTML page, and the API caps rpp at 30 regardless of what is
-asked for. So we keep requests few (filters are resolved server-side) and space
-out the follow-up calls within one search with a random 2-3s delay.
+"Just a moment..." HTML page. So we keep requests few (filters are resolved
+server-side, and one page is one request) and space out the follow-up calls
+within one search with a random 2-3s delay.
+
+Paging is pg (page number) + pc (page size). The API ignores rpp, and ignores
+pg unless pc is also sent, returning the first 30 vehicles every time.
 """
 
 import asyncio
@@ -40,8 +43,6 @@ SEARCH_URL = "https://www.harrisauto.ca/vehicles/used/"
 PROXY_URL = "https://www.harrisauto.ca/wp-content/plugins/convertus-vms/include/php/ajax-vehicles.php"
 VMS_API_BASE = "https://vms.prod.convertus.rocks/api/filtering/"
 
-# The API silently returns at most this many vehicles per page.
-API_MAX_PER_PAGE = 30
 DELAY_MS_RANGE = (2000, 3000)
 
 API_HEADERS = {
@@ -61,7 +62,7 @@ def build_api_url(
     year_max: Optional[int],
     dealers: Optional[list[str]] = None,
     page: int = 1,
-    per_page: int = API_MAX_PER_PAGE,
+    per_page: int = 25,
 ) -> str:
     # Build the VMS API endpoint that the WP PHP proxy will forward to.
     # sc=used restricts to used inventory, matching the site's /vehicles/used/
@@ -79,7 +80,7 @@ def build_api_url(
         params.append(f"yr={year_min},{year_min}")
     elif year_max:
         params.append(f"yr=1900,{year_max}")
-    params.extend([f"pg={page}", f"rpp={per_page}", "st=price,asc"])
+    params.extend([f"pg={page}", f"pc={per_page}", "st=price,asc"])
 
     endpoint = VMS_API_BASE + "?" + "&".join(params)
     return f"{PROXY_URL}?endpoint={quote(endpoint)}&action=vms_data"
@@ -145,27 +146,12 @@ async def search_inventory(
                     return empty
             await _delay()
 
-        # Map the caller's page/per_page onto the API's fixed 30-per-page pages.
-        offset = (page - 1) * per_page
-        first_api_page = offset // API_MAX_PER_PAGE + 1
-        last_api_page = (offset + per_page - 1) // API_MAX_PER_PAGE + 1
+        data = await _get_json(client, build_api_url(
+            make, models, year_min, year_max, dealers, page, per_page,
+        ))
 
-        results = []
-        total = 0
-        for api_page in range(first_api_page, last_api_page + 1):
-            if api_page > first_api_page:
-                await _delay()
-            data = await _get_json(client, build_api_url(
-                make, models, year_min, year_max, dealers, api_page, API_MAX_PER_PAGE,
-            ))
-            total = data.get("summary", {}).get("total_vehicles", 0)
-            page_results = data.get("results", [])
-            results.extend(page_results)
-            if len(page_results) < API_MAX_PER_PAGE:
-                break
-
-    start = offset - (first_api_page - 1) * API_MAX_PER_PAGE
-    results = results[start:start + per_page]
+    total = data.get("summary", {}).get("total_vehicles", 0)
+    results = data.get("results", [])
 
     vehicles = []
     for v in results:

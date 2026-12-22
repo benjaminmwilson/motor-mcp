@@ -14,6 +14,7 @@ class GalmoExtras:
 INVENTORY_ID = "2767"
 PROXY_URL = "https://www.galaxymotors.net/wp-content/plugins/convertus-vms/include/php/ajax-vehicles.php"
 VMS_API_BASE = "https://vms.prod.convertus.rocks/api/filtering/"
+MODEL_FETCH_SIZE = 1000
 
 API_HEADERS = {
     "Referer": "https://www.galaxymotors.net/vehicles/",
@@ -29,7 +30,9 @@ def build_api_url(
     page: int = 1,
     per_page: int = 25,
 ) -> str:
-    # Build the VMS API endpoint that the WP PHP proxy will forward to
+    # Build the VMS API endpoint that the WP PHP proxy will forward to.
+    # Page size is pc: the API ignores rpp (and then pg too), returning the
+    # first 30 vehicles every time.
     params = [f"cp={INVENTORY_ID}", "ln=en"]
     if make:
         params.append(f"mk={quote(make, safe='')}")
@@ -41,7 +44,7 @@ def build_api_url(
         params.append(f"yr={year_min},{year_min}")
     elif year_max:
         params.append(f"yr=1900,{year_max}")
-    params.extend([f"pg={page}", f"rpp={per_page}", "st=price,asc"])
+    params.extend([f"pg={page}", f"pc={per_page}", "st=price,asc"])
 
     endpoint = VMS_API_BASE + "?" + "&".join(params)
     return f"{PROXY_URL}?endpoint={quote(endpoint)}&action=vms_data"
@@ -60,7 +63,8 @@ async def search_inventory(
     # names (e.g. "Civic Coupe" / "Civic Sedan", never plain "Civic"), so passing
     # a model straight through would silently match nothing. Fetch by make/year
     # only and filter by model as a case-insensitive substring client-side instead.
-    fetch_per_page = 100 if model else per_page
+    # The whole inventory is a few hundred vehicles, so fetch it all in one page.
+    fetch_per_page = MODEL_FETCH_SIZE if model else per_page
     fetch_page = 1 if model else page
     url = build_api_url(make, None, year_min, year_max, fetch_page, fetch_per_page)
     async with AsyncSession(impersonate="chrome131") as client:
