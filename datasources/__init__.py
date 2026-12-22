@@ -3,9 +3,10 @@ import typing
 from dataclasses import dataclass
 from typing import Callable
 
-from datasources import autotraderca, galmo, harris, sm360
+from datasources import autotraderca, galmo, goxee, harris, sm360
 from datasources.autotraderca import AutotraderExtras
 from datasources.galmo import GalmoExtras
+from datasources.goxee import GoxeeExtras
 from datasources.harris import HarrisExtras
 from datasources.sm360 import SM360Extras
 
@@ -60,5 +61,11 @@ DATASOURCES: dict[str, Datasource] = {
         long_name="Harris Auto Group (all locations: Victoria, Duncan, Nanaimo, Parksville, Richmond, Penticton, Kelowna, Grande Prairie)",
         search=harris.search_inventory,
         extras_type=HarrisExtras,
+    ),
+    "goxee": Datasource(
+        short_name="goxee",
+        long_name="Goxee dealer sites (The Used Car Centre and Williams Auto Sales, Victoria BC)",
+        search=goxee.search_inventory,
+        extras_type=GoxeeExtras,
     ),
 }
