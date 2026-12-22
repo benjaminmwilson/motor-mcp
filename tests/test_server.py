@@ -5,7 +5,26 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from datasources import DATASOURCES
-from server import call_tool
+from server import SKILL_PATH, SKILL_TOOL, call_tool, list_tools
+
+
+# ---------------------------------------------------------------------------
+# carfinder skill tool
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_list_tools_includes_skill_and_search_tools():
+    names = {t.name for t in await list_tools()}
+    assert SKILL_TOOL in names
+    assert {f"search_vehicles_{n}" for n in DATASOURCES} <= names
+
+
+@pytest.mark.asyncio
+async def test_call_tool_skill_returns_skill_file():
+    result = await call_tool(SKILL_TOOL, {})
+    assert len(result) == 1
+    assert result[0].text == SKILL_PATH.read_text()
+    assert "name: carfinder" in result[0].text
 
 
 # ---------------------------------------------------------------------------

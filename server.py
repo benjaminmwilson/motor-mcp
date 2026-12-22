@@ -2,6 +2,7 @@
 """Motor MCP server — search vehicle inventory across multiple dealerships."""
 
 import asyncio
+from pathlib import Path
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
@@ -42,7 +43,13 @@ SEARCH_SCHEMA = {
     "additionalProperties": False,
 }
 
-app = Server("motor-mcp")
+SKILL_PATH = Path(__file__).parent / "skills" / "carfinder" / "SKILL.md"
+SKILL_TOOL = "get_carfinder_skill"
+
+app = Server(
+    "motor-mcp",
+    instructions=f"To find vehicles for a user, call {SKILL_TOOL} first and follow its instructions.",
+)
 
 _BASE_FIELDS = {"make", "model", "year_min", "year_max", "page", "per_page"}
 
@@ -69,11 +76,24 @@ async def list_tools() -> list[Tool]:
             ),
             inputSchema=schema,
         ))
+    tools.append(Tool(
+        name=SKILL_TOOL,
+        description=(
+            "Returns the carfinder skill: step-by-step instructions for searching "
+            "every motor-mcp source in parallel, the known quirks of each tool, and "
+            "how to de-duplicate and present the combined results. Call this first, "
+            "before using the search_vehicles_* tools to find a vehicle for a user."
+        ),
+        inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
+    ))
     return tools
 
 
 @app.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    if name == SKILL_TOOL:
+        # Read on every call so edits to SKILL.md apply without a restart.
+        return [TextContent(type="text", text=SKILL_PATH.read_text())]
     if not name.startswith("search_vehicles_"):
         raise ValueError(f"Unknown tool: {name}")
     short_name = name.removeprefix("search_vehicles_")
